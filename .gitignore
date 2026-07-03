@@ -1,0 +1,52 @@
+# Temp files
+.DS_Store
+*~
+buck-out/
+
+# Compiled files
+.venv/
+__pycache__/
+.mypy_cache/
+.ruff_cache/
+
+# Distribution / packaging
+/build/
+/dist/
+/*.egg-info/
+
+# Tests and coverage
+/.pytest_cache/
+/.cache/
+/data/
+
+# docs
+/docs/generated/
+/docs/_build/
+
+# IDEs
+/.idea/
+/.vscode/
+
+# node
+/node_modules/
+
+# Local environment / secrets (never commit; see .env.example)
+.env
+*.env
+!.env.example
+
+# Single-cell data artifacts
+*.h5ad
+*.loom
+/velovi_datasets/
+
+# Experiment outputs
+/results/
+/replot_outputs/
+/checkpoints/
+/tivelo_out/
+/wandb/
+
+# Vendored reference clones (local only)
+/for_reference/
+/for_reference_2/

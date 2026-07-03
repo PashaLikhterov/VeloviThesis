@@ -1,0 +1,131 @@
+\section*{Training Objectives}
+
+%% ─────────────────────────────────────────────
+%% 1. BASELINE (veloVI)
+%% ─────────────────────────────────────────────
+\subsection*{1. Baseline (veloVI) — ELBO}
+
+\[
+\mathcal{L}_{\text{ELBO}}
+= \underbrace{\mathbb{E}_{q}\!\left[\log p(\mathbf{Ms}_i, \mathbf{Mu}_i \mid z_i, \pi_i)\right]}_{\text{reconstruction}}
+- \underbrace{w_{\mathrm{KL}}\,D_{\mathrm{KL}}\!\left(q(z_i|\mathbf{Ms}_i,\mathbf{Mu}_i) \;\|\; p(z)\right)}_{\text{KL on }z}
+- \underbrace{D_{\mathrm{KL}}\!\left(q(\pi_i|\mathbf{Ms}_i,\mathbf{Mu}_i) \;\|\; p(\pi)\right)}_{\text{KL on }\pi}
+- \underbrace{\lambda\,(1-w_{\mathrm{KL}})\,\mathcal{P}_{\text{end}}}_{\text{end-penalty}}
+\]
+
+\noindent\textbf{Mixture likelihood} (4 kinetic states; $c \in \{0,1,2,3\}$):
+\[
+\log p(\mathbf{Ms}_i, \mathbf{Mu}_i \mid z_i, \pi_i)
+= \log \sum_{c=0}^{3} \pi_{i,c}\,
+  \mathcal{N}\!\left(\mathbf{Ms}_i;\, s_c(\theta_i),\, \sigma^2_s\right)
+  \mathcal{N}\!\left(\mathbf{Mu}_i;\, u_c(\theta_i),\, \sigma^2_u\right)
+\]
+
+\noindent\textbf{KL on $z$} (analytic, diagonal Gaussian):
+\[
+D_{\mathrm{KL}}\!\left(\mathcal{N}(\mu_z,\operatorname{diag}(\sigma^2_z)) \;\|\; \mathcal{N}(0,I)\right)
+= \tfrac{1}{2}\sum_{d}\!\left(\sigma^2_{z,d} + \mu^2_{z,d} - 1 - \log\sigma^2_{z,d}\right)
+\]
+
+\noindent\textbf{KL on $\pi$} (analytic, Dirichlet):
+\[
+D_{\mathrm{KL}}\!\left(\mathrm{Dir}(\alpha_i) \;\|\; \mathrm{Dir}(\alpha_0)\right)
+= \log\frac{B(\alpha_0)}{B(\alpha_i)}
+  + \sum_{c}\!(\alpha_{i,c}-\alpha_{0,c})\,\psi(\alpha_{i,c})
+  - (\bar{\alpha}_i - \bar{\alpha}_0)\,\psi(\bar{\alpha}_i)
+\]
+where $\bar{\alpha}_i = \sum_c \alpha_{i,c}$, $\psi$ is the digamma function, and $\alpha_0 = 0.25$ (sparse prior).
+
+\noindent\textbf{End-penalty} (continuity at the induction–repression switch point):
+\[
+\mathcal{P}_{\text{end}}
+= \sum_{g}\!\left[\bigl(s_{\mathrm{ind}}(t_s^g)\,-\,s_{\mathrm{rep}}(0)\bigr)^2
+               +\bigl(u_{\mathrm{ind}}(t_s^g)\,-\,u_{\mathrm{rep}}(0)\bigr)^2\right]
+\]
+
+\noindent KL weight is annealed: $w_{\mathrm{KL}}$ rises from $0$ to $1$ over the first
+\texttt{warmup\_epochs} training epochs.
+
+%% ─────────────────────────────────────────────
+%% 2. LATENT SMOOTHING (post-hoc, no extra training)
+%% ─────────────────────────────────────────────
+\subsection*{2. Latent Smoothing — no additional training loss}
+
+After training the baseline, velocities are smoothed with a row-stochastic graph $T$
+built in latent space:
+
+\[
+S_{ij} = \frac{z_i \cdot z_j}{\|z_i\|\,\|z_j\|} \in [0,1],
+\qquad
+T_{ij} = \frac{S_{ij}}{\sum_{j'} S_{ij'}}
+\]
+
+$S$ is sparsified (entries below the 99th-percentile threshold are zeroed).
+Row-normalisation turns the weighted sum into a weighted average, preserving velocity scale:
+
+\[
+\tilde{v}_i = \sum_j T_{ij}\, v_j \qquad (\text{i.e.}\ \tilde{\mathbf{V}} = T\mathbf{V})
+\]
+
+No model parameters are updated; this is a post-hoc operation.
+
+%% ─────────────────────────────────────────────
+%% 3. GNN ENCODER (veloVI + neighbor aggregation)
+%% ─────────────────────────────────────────────
+\subsection*{3. GNN Encoder — same ELBO, enriched input}
+
+The encoder receives a message-enriched input:
+\[
+\tilde{x}_i
+= \bigl[\mathbf{Ms}_i;\,\mathbf{Mu}_i;\,m_i\bigr] \in \mathbb{R}^{2G+H}
+\]
+where the neighbor message is
+\[
+m_i = \mathrm{Aggregate}\!\left(\left\{W\,[\mathbf{Ms}_j;\,\mathbf{Mu}_j]\right\}_{j \in \mathcal{N}(i)}\right),
+\quad W \in \mathbb{R}^{H \times 2G}
+\]
+and $\mathcal{N}(i)$ is the $k=15$ expression kNN neighborhood (Euclidean on $[\mathbf{Ms};\mathbf{Mu}]$).
+
+The training objective is identical to the baseline ELBO; only the encoder input changes.
+
+%% ─────────────────────────────────────────────
+%% 4. TRANSFORMER REFINER (post-hoc, separate training)
+%% ─────────────────────────────────────────────
+\subsection*{4. Transformer Refiner — post-hoc loss}
+
+The refiner produces a residual correction trained with a four-term loss:
+\[
+\tilde{v}_i = v_i^{\text{base}} + \Delta v_i,
+\qquad
+\mathcal{L} = \mathcal{L}_{\text{align}}
+            + \lambda_s\,\mathcal{L}_{\text{smooth}}
+            + \lambda_d\,\mathcal{L}_{\text{dir}}
+            + \lambda_{\text{sup}}\,\mathcal{L}_{\text{sup}}
+\]
+
+\noindent\textbf{Alignment} (cosine to expression displacement toward the nearest neighbor):
+\[
+\mathcal{L}_{\text{align}}
+= 1 - \cos\!\left(\tilde{v}_i,\; \mathbf{Ms}_{n(i)} - \mathbf{Ms}_i\right)
+\]
+
+\noindent\textbf{Smoothness} (velocity should agree with neighbors):
+\[
+\mathcal{L}_{\text{smooth}}
+= \frac{1}{|\mathcal{N}(i)|}\sum_{j \in \mathcal{N}(i)} \|\tilde{v}_i - \tilde{v}_j\|^2
+\]
+
+\noindent\textbf{Direction} (projected velocity should align with UMAP displacement):
+\[
+\mathcal{L}_{\text{dir}}
+= 1 - \cos\!\left(\mathrm{proj}_{\text{UMAP}}(\tilde{v}_i),\;
+                  x^{\text{UMAP}}_{n(i)} - x^{\text{UMAP}}_i\right)
+\]
+
+\noindent\textbf{Supervised} (optional TIVelo guidance):
+\[
+\mathcal{L}_{\text{sup}}
+= \left\|\tilde{v}_i - v_i^{\text{TIVelo}}\right\|^2
+\]
+
+Baseline model weights are frozen during transformer training.

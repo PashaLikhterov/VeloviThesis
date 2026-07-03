@@ -1,0 +1,41 @@
+name: velovi
+channels:
+  - conda-forge
+  - pytorch
+  - nvidia
+dependencies:
+  - python=3.11
+  - pip
+  - numpy
+  - pandas
+  - scipy
+  - scikit-learn
+  - scanpy>=1.10
+  - anndata>=0.11
+  - mudata
+  - xarray
+  - numba>=0.60
+  - sparse>=0.14
+  - docrep
+  - lightning>=2.0
+  - tensorboard
+  - torchmetrics
+  - tqdm
+  - pyro-ppl
+  - rich
+  - pytorch::pytorch
+  - pytorch::torchvision
+  - pytorch::torchaudiox
+  - pytorch::pytorch-cuda=12.1
+  - jupyterlab
+  - ipykernel
+  - notebook
+  - seaborn
+  - matplotlib
+  - pre-commit
+  - pytest
+  - coverage
+  - pip:
+      - ml-collections
+      - squidpy>=1.6.0
+      - pynndescent

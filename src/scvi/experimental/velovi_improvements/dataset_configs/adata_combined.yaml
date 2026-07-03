@@ -1,0 +1,31 @@
+name: adata_combined
+aliases:
+  - gazit
+  - gazit_merged
+description: Combined dataset provided as loom.
+files:
+  - data/adata_combined.loom
+scvelo_loader: null
+group_key: celltype
+plot_color_key: celltype
+embedding_key: X_umap
+spliced_layer: spliced
+unspliced_layer: unspliced
+preprocess:
+  enabled: true
+cluster_edges:
+  - [dHSC, MPP]
+  - [aHSC, MPP]
+  - [cycl_HSC, MPP]
+  - [MPP, Lymph_prog]
+  - [Lymph_prog, B_Cell_prog]
+  - [B_Cell_prog, Plasma_Cell]
+  - [MPP, DC_prog]
+  - [DC_prog, pDC_prog]
+  - [MPP, Macro]
+  - [MPP, Mast/Baso]
+  - [MPP, Nutrophil]
+  - [MPP, Myo_prog]
+  - [MPP, Megakar_prog]
+  - [MPP, Eryth_prog]
+  - [MPP, ILC]
